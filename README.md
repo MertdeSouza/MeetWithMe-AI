@@ -37,15 +37,16 @@ MeetWithMe AI does **not** join a meeting as a participant. It listens to what y
 
 - Windows 10 or 11 (for live mode)
 - Python 3.11
-- A Google Gemini API key (get one from Google AI Studio)
-- Internet access (Gemini, and a one-time download of the Whisper model on first use)
-- For file mode only: a Hugging Face token with accepted terms for the pyannote model, and FFmpeg
+- A Google Gemini API key for AI-powered question analysis and report generation.
+- A Hugging Face access token for speaker diarization in file mode.
+- Internet access for Gemini API requests and downloading required AI models.
+- FFmpeg (required for file mode).
 
 ## Quick start (Windows)
 
 1. Install [Python 3.11](https://www.python.org/downloads/) and tick **Add python.exe to PATH** during setup.
 2. Download this repository (**Code → Download ZIP**) and extract it.
-3. Double-click `setup.bat`. It creates a virtual environment, installs the packages and opens a `.env` file. Type your key after `GEMINI_API_KEY=` and save.
+3. Double-click `setup.bat`. It creates a virtual environment, installs the packages and opens a `.env` file. Add your `GEMINI_API_KEY` and `HF_TOKEN`, then save the file.
 4. Double-click `start.bat`. The interface opens in your browser.
 
 ### Manual install
@@ -56,13 +57,20 @@ py -3.11 -m venv .venv
 pip install -r requirements-live.txt
 ```
 
-Create a file named `.env` next to `app.py` containing:
+Create a file named `.env` 
 
-```
-GEMINI_API_KEY=your_key_here
+The `.env` file should contain:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+HF_TOKEN=your_huggingface_token
 ```
 
-Never commit this file. It is listed in `.gitignore`.
+- Get your Gemini API key from [Google AI Studio](https://aistudio.google.com/).
+- Get your Hugging Face token from [Hugging Face Settings](https://huggingface.co/settings/tokens).
+- Accept the required model access terms on the relevant pyannote model pages.
+
+Never commit your `.env` file. It is listed in `.gitignore`.
 
 ## Usage
 
@@ -129,10 +137,12 @@ python main.py
 
 ## Privacy and consent
 
-- Audio is processed on your computer and is not saved.
-- The **transcript text is sent to Google's Gemini API** for analysis. Check Google's terms and data policy before using confidential material.
-- The program does not announce itself in the meeting. **Tell everyone in the meeting that it is being transcribed**, and make sure you are allowed to do so. Laws and company rules differ.
-- The transcript and report files contain meeting content. Keep them private.
+- Audio is captured and transcribed locally on your computer. Audio recordings are not saved by the application.
+- Transcript text is sent to Google's Gemini API for analysis.
+- In file mode, pyannote.audio is used for speaker diarization. Hugging Face provides access to the required pretrained models.
+- Check the privacy policies and terms of the external services before processing confidential material.
+- Tell everyone in the meeting that it is being transcribed, and make sure you are allowed to do so.
+- Transcript and report files contain meeting content. Keep them private.
 
 ## Known limitations
 
