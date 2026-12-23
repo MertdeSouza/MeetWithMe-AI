@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeetWithMe AI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header>
+  <h1 id="app-title">MeetWithMe AI</h1>
+  <select id="language-select">
+    <option value="tr">Türkçe</option>
+    <option value="en">English</option>
+    <option value="nl">Nederlands</option>
+  </select>
+  <span id="pill" class="pill">Hazır</span>
+  <span id="timer" class="timer">00:00</span>
+  <button id="start" class="primary">Başlat</button>
+  <button id="stop" class="danger" disabled>Durdur</button>
+</header>
+<main>
+  <div id="error" class="banner"></div>
+  <div id="warning" class="banner"></div>
+  <div class="cols">
+    <section class="card">
+      <h2>Sorular</h2>
+      <div class="row">
+        <input id="newq" type="text" maxlength="500" placeholder="Yeni soru yazın">
+        <button id="addq">Ekle</button>
+      </div>
+      <ul id="questions"></ul>
+      <p class="muted">Toplantı sürerken eklenen soru, o ana kadar konuşulanlara karşı hemen kontrol edilir.</p>
+      <h2>Soru setleri</h2>
+      <div class="row">
+        <select id="sets"></select>
+        <button id="loadset">Yükle</button>
+      </div>
+      <div class="row">
+        <input id="setname" type="text" maxlength="50" placeholder="Set adı">
+        <button id="saveset">Kaydet</button>
+      </div>
+      <p id="setmsg" class="muted"></p>
+    </section>
+    <section class="card">
+      <h2>Cevaplar</h2>
+      <div id="answers"></div>
+    </section>
+  </div>
+  <section class="card">
+    <h2>Son duyulan satırlar</h2>
+    <pre id="recent" class="muted">Henüz bir şey yok.</pre>
+  </section>
+  <section id="reportcard" class="card hidden">
+    <h2>Rapor <span id="reportfile" class="muted"></span></h2>
+    <pre id="report"></pre>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

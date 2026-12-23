@@ -13,6 +13,7 @@ import os
 import re
 import threading
 import webbrowser
+from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
 
@@ -127,58 +128,134 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospa
 </style>
 </head>
 <body>
+
 <header>
-  <h1>MeetWithMe AI</h1>
-  <span id="pill" class="pill">Hazır</span>
+  <h1 id="app-title">MeetWithMe AI</h1>
+  <select id="language-select">
+    <option value="tr">Türkçe</option>
+    <option value="en">English</option>
+    <option value="nl">Nederlands</option>
+  </select>
+  <span id="pill" class="pill" data-i18n="ready">Hazır</span>
   <span id="timer" class="timer">00:00</span>
-  <button id="start" class="primary">Başlat</button>
-  <button id="stop" class="danger" disabled>Durdur</button>
+  <button id="start" class="primary" data-i18n="start_button">Toplantıyı Başlat</button>
+  <button id="stop" class="danger" data-i18n="stop_button" disabled>Durdur</button>
 </header>
+
 <main>
   <div id="error" class="banner"></div>
   <div id="warning" class="banner"></div>
   <div class="cols">
     <section class="card">
-      <h2>Sorular</h2>
+      <h2 data-i18n="questions">Sorular</h2>
       <div class="row">
-        <input id="newq" type="text" maxlength="500" placeholder="Yeni soru yazın">
-        <button id="addq">Ekle</button>
+        <input id="newq" type="text" maxlength="500" 
+        placeholder="Yeni soru yazın"
+        data-i18n-placeholder="new_question">
+        <button id="addq" data-i18n="add_question">Ekle</button>
       </div>
       <ul id="questions"></ul>
-      <p class="muted">Toplantı sürerken eklenen soru, o ana kadar konuşulanlara karşı hemen kontrol edilir.</p>
-      <h2>Soru setleri</h2>
+      <p class="muted" data-i18n="live_question_info"></p>
+      <h2 data-i18n="question_sets">Soru setleri</h2>
       <div class="row">
         <select id="sets"></select>
-        <button id="loadset">Yükle</button>
+        <button id="loadset" data-i18n="load_set">Yükle</button>
       </div>
       <div class="row">
-        <input id="setname" type="text" maxlength="50" placeholder="Set adı">
-        <button id="saveset">Kaydet</button>
+        <input id="setname" type="text" maxlength="50"
+       placeholder="Set adı"
+       data-i18n-placeholder="set_name">
+        <button id="saveset" data-i18n="save">Kaydet</button>
       </div>
       <p id="setmsg" class="muted"></p>
     </section>
     <section class="card">
-      <h2>Cevaplar</h2>
+      <h2 data-i18n="answers">Cevaplar</h2>
       <div id="answers"></div>
     </section>
   </div>
   <section class="card">
-    <h2>Son duyulan satırlar</h2>
-    <pre id="recent" class="muted">Henüz bir şey yok.</pre>
+    <h2 data-i18n="recent_lines">Son duyulan satırlar</h2>
+    <pre id="recent" class="muted" data-i18n="nothing_yet"></pre>
   </section>
   <section id="reportcard" class="card" style="display:none">
-    <h2>Rapor <span id="reportfile" class="muted"></span></h2>
+    <h2 data-i18n="report">Rapor</h2>
     <pre id="report"></pre>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const LABELS = {
-  idle: "Hazır",
-  loading: "Başlatılıyor (model yükleniyor)...",
-  listening: "Dinleniyor",
-  stopping: "Durduruluyor, kalan ses yazıya çevriliyor...",
-  analyzing: "Son analiz yapılıyor..."
+
+let currentLanguage = "tr";
+let translations = {};
+function t(key) {
+    return translations[key] || key;
+}
+
+function applyTranslations() {
+    document.querySelectorAll("[data-i18n]").forEach((element) => {
+        const key = element.dataset.i18n;
+        if (translations[key]) {
+            element.textContent = translations[key];
+        }
+    });
+
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+        const key = element.dataset.i18nPlaceholder;
+        if (translations[key]) {
+            element.placeholder = translations[key];
+        }
+    });
+}
+
+async function loadLanguage(language) {
+    try {
+        const response = await fetch(`/translations/${language}.json`);
+
+        if (!response.ok) {
+            throw new Error("Translation file could not be loaded");
+        }
+
+          translations = await response.json();
+          applyTranslations();
+
+          lastQuestions = "";
+          lastAnswers = "";
+          refresh();
+          loadSets();
+
+          currentLanguage = language;
+
+        document.documentElement.lang = language;
+
+        $("app-title").textContent = translations.app_title;
+        $("start").textContent = translations.start_button;
+        $("stop").textContent = translations.stop_button;
+
+        $("language-select").setAttribute(
+            "aria-label",
+            translations.language
+        );
+
+        console.log("Language loaded:", language);
+    } catch (error) {
+        console.error("Language error:", error);
+    }
+}
+
+$("language-select").addEventListener("change", (event) => {
+    loadLanguage(event.target.value);
+});
+
+loadLanguage("tr");
+
+
+const LABEL_KEYS = {
+  idle: "ready",
+  loading: "loading",
+  listening: "listening",
+  stopping: "stopping",
+  analyzing: "analyzing"
 };
 let busy = false, lastQuestions = "", lastAnswers = "", reportShownFor = null;
 
@@ -224,14 +301,14 @@ function renderQuestions(list, locked) {
   const ul = $("questions");
   ul.replaceChildren();
   if (!list.length) {
-    ul.appendChild(el("li", "muted", "Henüz soru yok."));
+    ul.appendChild(el("li", "muted", t("no_questions")));
     return;
   }
   list.forEach((question) => {
     const li = el("li", "q");
     li.appendChild(el("span", "", question));
     const remove = el("button", "", "×");
-    remove.title = "Soruyu sil";
+    remove.title = t("delete_question");
     remove.addEventListener("click", async () => {
       await post("/api/questions/remove", { question });
       refresh();
@@ -248,7 +325,7 @@ function renderAnswers(questions, answers, enabled, running) {
   const box = $("answers");
   box.replaceChildren();
   if (!questions.length) {
-    box.appendChild(el("p", "muted", "Önce soru ekleyin."));
+    box.appendChild(el("p", "muted", t("add_questions_first")));
     return;
   }
   questions.forEach((question) => {
@@ -256,15 +333,15 @@ function renderAnswers(questions, answers, enabled, running) {
     block.appendChild(el("h3", "", question));
     const found = answers.filter((a) => a.question === question);
     if (!found.length) {
-      const text = !enabled && running ? "Cevap takibi kapalı."
-        : running ? "Henüz cevap bulunamadı." : "Henüz cevap yok.";
+      const text = !enabled && running ? t("answer_tracking_disabled")
+      : running ? t("no_answer_found") : t("no_answers_yet");
       block.appendChild(el("p", "muted", text));
     }
     found.forEach((a) => {
       const card = el("div", "ans");
       card.appendChild(el("div", "", a.answer));
       card.appendChild(el("div", "meta",
-        "[" + clock(parseFloat(a.timestamp) || 0) + "] " + a.speaker + " · güven: " + a.confidence));
+        "[" + clock(parseFloat(a.timestamp) || 0) + "] " + a.speaker + " · " + t("confidence") + ": " + a.confidence));
       card.appendChild(el("blockquote", "", "\\u201c" + a.evidence + "\\u201d"));
       block.appendChild(card);
     });
@@ -290,7 +367,8 @@ async function refresh() {
     if (!ok || !s) return;
 
     const running = s.state === "loading" || s.state === "listening";
-    $("pill").textContent = LABELS[s.state] || s.state;
+    const labelKey = LABEL_KEYS[s.state];
+    $("pill").textContent = translations[labelKey] || s.state;
     $("pill").className = s.state === "listening" ? "pill on" : "pill";
     $("timer").textContent = clock(s.elapsed);
     $("start").disabled = s.state !== "idle";
@@ -303,7 +381,7 @@ async function refresh() {
     renderQuestions(s.questions, running);
     renderAnswers(s.questions, s.answers, s.analysis_enabled, running);
     $("recent").textContent = s.recent_lines.length
-      ? s.recent_lines.join("\\n") : "Henüz bir şey yok.";
+      ? s.recent_lines.join("\\n") : t("nothing_yet");
 
     if (s.state === "idle" && s.report_file) showReport(s.report_file);
     if (s.state === "loading") { reportShownFor = null; $("reportcard").style.display = "none"; }
@@ -317,16 +395,23 @@ async function loadSets(selected) {
   const select = $("sets");
   select.replaceChildren();
   const names = (data && data.sets) || [];
+
   names.forEach((name) => {
-    const option = el("option", "", name === "default" ? "default (questions.txt)" : name);
+    const label = name === "default"
+      ? t("default_set")
+      : name;
+
+    const option = el("option", "", label);
     option.value = name;
     select.appendChild(option);
   });
+
   if (!names.length) {
-    const none = el("option", "", "Kayıtlı set yok");
+    const none = el("option", "", t("no_saved_sets"));
     none.value = "";
     select.appendChild(none);
   }
+
   if (selected) select.value = selected;
 }
 
@@ -355,7 +440,9 @@ $("loadset").addEventListener("click", async () => {
   const loaded = await api("/api/sets/" + encodeURIComponent(name));
   if (!loaded.ok) { $("setmsg").textContent = (loaded.data && loaded.data.error) || "Could not load."; return; }
   const result = await post("/api/questions/replace", { questions: loaded.data.questions });
-  $("setmsg").textContent = result.ok ? "Loaded '" + name + "'." : (result.data && result.data.error) || "Could not load.";
+  $("setmsg").textContent = result.ok
+  ? t("loaded") + " '" + name + "'."
+  : (result.data && result.data.error) || t("could_not_load");
   refresh();
 });
 
@@ -363,7 +450,9 @@ $("saveset").addEventListener("click", async () => {
   const name = $("setname").value.trim();
   const snapshot = await api("/api/state");
   const result = await post("/api/sets", { name, questions: snapshot.data.questions });
-  $("setmsg").textContent = result.ok ? "Saved '" + name + "'." : (result.data && result.data.error) || "Could not save.";
+ $("setmsg").textContent = result.ok
+  ? t("saved") + " '" + name + "'."
+  : (result.data && result.data.error) || t("could_not_save");
   if (result.ok) { $("setname").value = ""; loadSets(name); }
 });
 
@@ -382,6 +471,29 @@ setInterval(refresh, 1500);
 
 def create_app(session):
     app = Flask(__name__)
+
+    @app.get("/translations/<language>.json")
+    def get_translation(language):
+        if language not in {"tr", "en", "nl"}:
+            return {"error": "Unsupported language"}, 404
+
+        translation_file = (
+            Path(__file__).parent
+            / "translations"
+            / f"{language}.json"
+        )
+
+        print("JSON PATH:", translation_file.resolve())
+        print("FILE EXISTS:", translation_file.is_file())
+
+        if not translation_file.is_file():
+            return {"error": "Translation file not found"}, 404
+
+        return translation_file.read_text(encoding="utf-8"), 200, {
+            "Content-Type": "application/json; charset=utf-8"
+        }
+
+
 
     @app.before_request
     def guard():
